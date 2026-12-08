@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vuvu List</title>
+<link rel="icon" type="image/png" href="vuvu-icon-512.png">
+<link rel="apple-touch-icon" href="vuvu-icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Vuvu List">
+<meta name="robots" content="noindex, nofollow">
+<style>
+  :root {
+    --bg: #f6f4ef; --card: #ffffff; --ink: #1d2124; --muted: #6a6f74; --line: #e6e2d9;
+    --accent: #2f5d50; --accent-ink: #ffffff; --accent-soft: #e3ece8;
+    --danger: #b9382c; --danger-soft: #fbe6e3; --warn: #9a6200; --warn-soft: #fdf1dc;
+    --mimi: #c9473f; --mimi-soft: #fbe4e1; --babi: #2b74b5; --babi-soft: #dfecf8;
+    --dana: #23865a; --dana-soft: #ddf2e7; --tamar: #7d52c4; --tamar-soft: #ece4f9;
+    --radius: 16px; --nav-h: 64px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "DM Sans", "Fira Sans", sans-serif;
+    -webkit-text-size-adjust: 100%; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .app { max-width: 560px; margin: 0 auto; padding: 0 14px calc(var(--nav-h) + 96px + env(safe-area-inset-bottom)); }
+
+  /* Header */
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); display: flex; align-items: center;
+    justify-content: space-between; padding: 14px 2px 10px; }
+  .brand { font-weight: 750; font-size: 20px; letter-spacing: -0.01em; }
+  .brand small { display: block; font-weight: 500; font-size: 13px; color: var(--muted); letter-spacing: 0; }
+  .me-chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--card);
+    border-radius: 999px; padding: 6px 12px 6px 8px; font-weight: 600; font-size: 15px; min-height: 40px; }
+  .dot { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; color: #fff;
+    font-size: 12px; font-weight: 700; flex: none; }
+
+  /* Segmented control */
+  .seg { display: flex; background: #ebe7de; border-radius: 12px; padding: 3px; margin: 4px 0 12px; }
+  .seg button { flex: 1; border: 0; background: none; border-radius: 10px; padding: 9px 6px; font-weight: 600;
+    font-size: 15px; color: var(--muted); min-height: 40px; }
+  .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .seg .count { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px;
+    background: var(--danger); color: #fff; font-size: 12px; line-height: 20px; }
+
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .sub { color: var(--muted); font-size: 14px; }
+  h2 { font-size: 22px; margin: 6px 0 2px; letter-spacing: -0.01em; }
+  h3 { font-size: 17px; margin: 0 0 8px; }
+  p { margin: 6px 0; }
+
+  .card { background: var(--card); border-radius: var(--radius); padding: 14px; margin: 10px 0;
+    box-shadow: 0 1px 2px rgba(30,30,20,.06); border: 1px solid #efebe3; }
+  .banner { border-radius: 12px; padding: 10px 12px; margin: 8px 0; font-size: 15px; }
+  .banner.info { background: var(--accent-soft); }
+  .banner.warn { background: var(--warn-soft); color: #5e3d00; }
+  .banner.bad { background: var(--danger-soft); color: #6d1d15; }
+
+  /* Week */
+  .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--muted); }
+  .switch { width: 44px; height: 26px; border-radius: 999px; background: #d6d1c6; position: relative; border: 0; flex: none;
+    transition: background .15s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+    background: #fff; transition: left .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .switch.on { background: var(--accent); }
+  .switch.on::after { left: 21px; }
+  .day { padding: 4px 0 2px; overflow: hidden; }
+  .day-head { display: flex; align-items: baseline; justify-content: space-between; padding: 10px 14px 6px; }
+  .day-head b { font-size: 17px; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 8px;
+    background: var(--accent); color: #fff; vertical-align: 2px; margin-left: 6px; }
+  .badge.soft { background: var(--accent-soft); color: var(--accent); }
+  .badge.danger { background: var(--danger); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .day.today { border: 2px solid var(--accent); }
+  .task { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 14px;
+    border-top: 1px solid #f1ede6; min-height: 48px; }
+  .task .t { font-size: 15.5px; }
+  .task .note { display: block; font-size: 13px; color: var(--muted); }
+  .task.mine { background: #fbfaf6; }
+  .task.mine .t { font-weight: 650; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 11px 4px 5px;
+    font-weight: 650; font-size: 14.5px; white-space: nowrap; flex: none; }
+  .pill .dot { width: 20px; height: 20px; font-size: 11px; }
+  .pill.none { background: var(--danger-soft); color: var(--danger); padding: 4px 11px; }
+  .past-days { width: 100%; text-align: left; border: 1px dashed #d8d2c5; background: none; border-radius: 12px;
+    padding: 12px 14px; color: var(--muted); font-size: 15px; margin: 6px 0; }
+  .free { padding: 10px 14px 14px; color: var(--muted); font-size: 15px; border-top: 1px solid #f1ede6; }
+  .fair-row { display: grid; grid-template-columns: 70px 1fr auto; align-items: center; gap: 10px; padding: 6px 0; }
+  .bar { height: 10px; background: #efebe3; border-radius: 999px; position: relative; overflow: hidden; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; }
+  .fair-row .n { font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 12px;
+    padding: 12px 16px; font-weight: 650; min-height: 46px; background: var(--accent); color: var(--accent-ink); }
+  .btn.block { width: 100%; }
+  .btn.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+  .btn.small { min-height: 36px; padding: 7px 12px; font-size: 14.5px; border-radius: 10px; }
+  .btn.link { background: none; color: var(--accent); padding: 6px 2px; min-height: 0; }
+  .btn:disabled { opacity: .5; }
+  .sticky-save { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); z-index: 6;
+    padding: 10px 14px; background: linear-gradient(rgba(246,244,239,0), var(--bg) 30%); }
+  .sticky-save .btn { max-width: 532px; margin: 0 auto; display: flex; box-shadow: 0 4px 14px rgba(47,93,80,.25); }
+
+  /* Check-in form */
+  .people-status { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 6px; }
+  .pstat { flex: 1; min-width: 74px; border: 1px solid var(--line); background: var(--card); border-radius: 12px;
+    padding: 8px 6px; text-align: center; font-size: 13.5px; }
+  .pstat b { display: block; font-size: 15px; }
+  .pstat.sel { border: 2px solid var(--accent); padding: 7px 5px; }
+  .pstat .ok { color: var(--dana); font-weight: 700; }
+  .pstat .wait { color: var(--warn); font-weight: 700; }
+  .field-label { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em;
+    margin: 4px 0 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 0; min-width: 52px;
+    font-weight: 600; font-size: 15px; min-height: 42px; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .school-row { display: grid; grid-template-columns: 44px 44px minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 8px; padding: 6px 0;
+    border-top: 1px solid #f1ede6; }
+  .school-row:first-of-type { border-top: 0; }
+  .school-row .d { font-weight: 650; }
+  .school-row .off { grid-column: 3 / span 2; color: var(--muted); font-size: 15px; }
+  input[type=time], input[type=text], select { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 10px;
+    padding: 9px 10px; background: #fff; min-height: 44px; font-size: 16px; }
+  input[type=time] { font-variant-numeric: tabular-nums; }
+  .busy-item { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 8px 0; display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .busy-item .full { grid-column: 1 / -1; }
+  .busy-item .row { grid-column: 1 / -1; }
+  .x { border: 0; background: none; color: var(--muted); font-size: 22px; line-height: 1; width: 40px; height: 40px; }
+  .seg3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .seg3 button { border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 10px 6px;
+    font-weight: 650; min-height: 58px; }
+  .seg3 button small { display: block; font-weight: 500; color: var(--muted); font-size: 12.5px; }
+  .seg3 button.on { border: 2px solid var(--accent); background: var(--accent-soft); padding: 9px 5px; }
+
+  /* Comparisons */
+  .progress { height: 8px; background: #e7e2d8; border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
+  .progress i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+  .q { text-align: center; padding: 22px 14px 18px; }
+  .q .ask { font-size: 15px; color: var(--muted); margin-bottom: 14px; }
+  .choice { display: block; width: 100%; border: 2px solid var(--line); background: var(--card); border-radius: 16px;
+    padding: 20px 12px; font-size: 19px; font-weight: 700; margin: 10px 0; min-height: 70px; }
+  .choice:active { border-color: var(--accent); background: var(--accent-soft); }
+  .or { color: var(--muted); font-size: 14px; }
+  .ans { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 0;
+    border-top: 1px solid #f1ede6; font-size: 15px; width: 100%; background: none; border-left: 0; border-right: 0;
+    border-bottom: 0; text-align: left; }
+  .ans .h { font-weight: 700; }
+  .ans .l { color: var(--muted); }
+  .ans.draft { background: var(--warn-soft); }
+
+  /* Conflicts */
+  .why { margin: 8px 0 4px; padding: 0; list-style: none; }
+  .why li { display: flex; gap: 8px; padding: 4px 0; font-size: 14.5px; }
+  .opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--line);
+    border-radius: 12px; padding: 10px 12px; margin: 8px 0; font-size: 15px; }
+  .opt.chosen { border: 2px solid var(--dana); background: var(--dana-soft); padding: 9px 11px; }
+  .opt.talk { background: #faf8f3; color: #3a3f43; }
+  .kind { font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--danger); }
+  .kind.setup { color: var(--warn); }
+
+  /* Done */
+  .log { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0;
+    border-top: 1px solid #f1ede6; font-size: 15px; }
+  .log:first-child { border-top: 0; }
+  label.f { display: block; font-size: 14px; color: var(--muted); margin: 10px 0 4px; font-weight: 600; }
+
+  /* Nav */
+  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; background: rgba(255,255,255,.97);
+    border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  nav .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); height: var(--nav-h); }
+  nav button { border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; font-size: 11.5px; font-weight: 600; color: var(--muted); position: relative; }
+  nav button svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.9;
+    stroke-linecap: round; stroke-linejoin: round; }
+  nav button.on { color: var(--accent); }
+  nav .nb { position: absolute; top: 7px; left: 52%; min-width: 18px; height: 18px; border-radius: 9px; background: var(--danger);
+    color: #fff; font-size: 11px; line-height: 18px; padding: 0 5px; }
+
+  /* Sheet, toast, loading */
+  .shade { position: fixed; inset: 0; background: rgba(20,22,24,.38); z-index: 20; display: flex; align-items: flex-end; }
+  .sheet { background: var(--bg); width: 100%; max-width: 560px; margin: 0 auto; border-radius: 22px 22px 0 0;
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .who { display: flex; align-items: center; gap: 12px; width: 100%; border: 1px solid var(--line); background: var(--card);
+    border-radius: 14px; padding: 12px; margin: 8px 0; font-size: 17px; font-weight: 650; min-height: 56px; }
+  .who .dot { width: 32px; height: 32px; font-size: 14px; }
+  .toast { position: fixed; left: 14px; right: 14px; bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); z-index: 30;
+    max-width: 532px; margin: 0 auto; background: #24292d; color: #fff; border-radius: 12px; padding: 12px 14px;
+    font-size: 15px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+  .toast.bad { background: var(--danger); }
+  .loading { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(246,244,239,.6); }
+  .spin { width: 34px; height: 34px; border: 3px solid #d9d3c7; border-top-color: var(--accent); border-radius: 50%;
+    animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .empty { text-align: center; padding: 28px 16px; color: var(--muted); }
+  .empty b { display: block; color: var(--ink); font-size: 18px; margin-bottom: 4px; }
+
+  /* Person colours */
+  .c-mimi { background: var(--mimi); } .s-mimi { background: var(--mimi-soft); color: #7a221c; }
+  .c-babi { background: var(--babi); } .s-babi { background: var(--babi-soft); color: #164a78; }
+  .c-dana { background: var(--dana); } .s-dana { background: var(--dana-soft); color: #145536; }
+  .c-tamar { background: var(--tamar); } .s-tamar { background: var(--tamar-soft); color: #4b2b80; }
+  .c-other { background: #777; } .s-other { background: #eee; color: #333; }
+
+  /* Print: the week as a grid for the whiteboard */
+  #print { display: none; }
+  @media print {
+    body { background: #fff; }
+    .app, nav, .sticky-save, .toast { display: none !important; }
+    #print { display: block; padding: 0; }
+    #print h1 { font-size: 20px; margin: 0 0 10px; }
+    #print table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    #print th, #print td { border: 1px solid #999; padding: 6px; text-align: left; vertical-align: top; }
+    #print th { background: #eee; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">Vuvu List<small id="hdr-sub">&nbsp;</small></div>
+    <button class="me-chip" data-act="who" id="me-chip" aria-label="Who is using this">…</button>
+  </header>
+  <main id="main"><div class="empty"><div class="spin" style="margin:30px auto"></div></div></main>
+</div>
+<div id="save-bar"></div>
+<nav>
+  <div class="in">
+    <button data-act="tab" data-tab="week"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>Week</button>
+    <button data-act="tab" data-tab="checkin"><svg viewBox="0 0 24 24"><path d="M9 4.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6.5a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="3" rx="1"/><path d="m9 13.5 2 2 4-4"/></svg>Check-in<span class="nb" id="nb-checkin" hidden></span></button>
+    <button data-act="tab" data-tab="compare"><svg viewBox="0 0 24 24"><path d="M12 3v18M5 7h14M5 7l-3 7a4 4 0 0 0 6 0zM19 7l-3 7a4 4 0 0 0 6 0zM8 21h8"/></svg>Compare<span class="nb" id="nb-compare" hidden></span></button>
+    <button data-act="tab" data-tab="conflicts"><svg viewBox="0 0 24 24"><path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4.5M12 17h.01"/></svg>Conflicts<span class="nb" id="nb-conflicts" hidden></span></button>
+    <button data-act="tab" data-tab="done"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9"/></svg>Done</button>
+  </div>
+</nav>
+<div id="overlay"></div>
+<div id="print"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------------------------------------------------------------- state
+  var S = {
+    data: null, me: null, tab: 'week',
+    weekKey: null, mineOnly: false, showPast: false,
+    ciKey: 'next', ciFor: null, form: null, replanOffer: false,
+    cmpDraft: {}, cmpRedo: false, cmpSkip: {},
+    cfKey: null,
+    done: { earlyDate: '', earlyWho: '', swapDate: '', swapTask: '', swapWho: '', note: '' },
+    toastTimer: null
+  };
+  var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var FULL_DAY = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Saturday: 'Saturday', Sat: 'Saturday', Sun: 'Sunday' };
+
+  function store(k, v) {
+    try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; }
+  }
+
+  // --------------------------------------------------------------- server
+  // The planner's web app link. Empty on the Google-hosted page, which talks
+  // through google.script.run; scripts/build_gas.js fills it in for the copy
+  // on GitHub Pages (site/), which posts to it with no Google sign-in.
+  var API_URL = "https://script.google.com/macros/s/AKfycbzH-E5FZ9gdM-J3V9AtSUWvHcHlwsLk2GOXTNPKR9DzbqkhWjJcqE3EZj5yf4GMOa1LXw/exec";
+
+  function callServer(fn, req) {
+    if (API_URL) return postServer(fn, req, false);
+    return new Promise(function (resolve, reject) {
+      var run = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) {
+        reject(e && e.message ? e : new Error(String(e)));
+      });
+      run[fn](req);
+    });
+  }
+
+  // text/plain keeps it a simple request (no CORS preflight); credentials
+  // 'omit' sends no Google cookies, so whoever is signed in on the phone
+  // doesn't matter.
+  function postServer(fn, req, retried) {
+    return fetch(API_URL, {
+      method: 'POST', credentials: 'omit', redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn: fn, req: req === undefined ? null : req, code: store('vuvu.code') || '' })
+    }).then(function (r) {
+      if (!r.ok) throw new Error('The planner didn\u2019t answer (' + r.status + '). Try again in a moment.');
+      return r.json();
+    }, function () {
+      throw new Error('Can\u2019t reach the planner. Check the connection and try again.');
+    }).then(function (res) {
+      if (res.ok) return res.value;
+      if (res.needCode && !retried) {
+        var c = window.prompt((res.error || 'Family code needed.') + ' Family code:', '');
+        if (c) { store('vuvu.code', c.trim()); return postServer(fn, req, true); }
+      }
+      throw new Error(res.error || 'Something went wrong.');
+    });
+  }
+
+  function busy(on) {
+    document.getElementById('overlay').innerHTML = on ? '<div class="loading"><div class="spin"></div></div>' : '';
+  }
+
+  /** Run a page write; take the fresh data it returns; toast the outcome. */
+  function write(promise, okText) {
+    busy(true);
+    return promise.then(function (res) {
+      busy(false);
+      S.data = res.data;
+      if (okText) toast(typeof okText === 'function' ? okText(res.result) : okText);
+      render();
+      return res.result;
+    }).catch(function (e) {
+      busy(false);
+      toast(e.message, true);
+      throw e;
+    });
+  }
+
+  function reload() {
+    return callServer('pageLoad').then(function (d) {
+      S.data = d;
+      S.me = d.me || store('vuvu.me') || null;
+      if (S.me && !person(S.me)) S.me = null;
+      if (!S.weekKey) S.weekKey = defaultWeekKey();
+      render();
+      if (!S.me) chooseWho();
+    }).catch(function (e) {
+      document.getElementById('main').innerHTML = '<div class="banner bad">Could not load the plan: ' + esc(e.message) +
+        '</div><button class="btn block" data-act="reload">Try again</button>';
+    });
+  }
+
+  // -------------------------------------------------------------- helpers
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function person(id) { return (S.data.people || []).filter(function (p) { return p.id === id; })[0]; }
+  function pname(id) { var p = person(id); return p ? p.name : (id || ''); }
+  function tname(id) { var t = S.data.tasks.filter(function (x) { return x.id === id; })[0]; return t ? t.name : id; }
+  function pc(id) { return person(id) ? id : 'other'; }
+  function dot(id) { return '<span class="dot c-' + pc(id) + '">' + esc(pname(id).charAt(0)) + '</span>'; }
+  function pill(id) { return '<span class="pill s-' + pc(id) + '">' + dot(id) + esc(pname(id)) + '</span>'; }
+  function parts(date) { var p = date.split('-'); return { y: +p[0], m: +p[1], d: +p[2] }; }
+  function addDays(date, n) {
+    var p = parts(date); var t = new Date(Date.UTC(p.y, p.m - 1, p.d + n));
+    return t.toISOString().slice(0, 10);
+  }
+  function dayOf(date) { var p = parts(date); return DAYS[(new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay() + 6) % 7]; }
+  function nice(date) { var p = parts(date); return dayOf(date) + ' ' + p.d + ' ' + MONTHS[p.m - 1]; }
+  function range(week) {
+    var a = parts(week), b = parts(addDays(week, 6));
+    return a.m === b.m ? a.d + '–' + b.d + ' ' + MONTHS[b.m - 1] : a.d + ' ' + MONTHS[a.m - 1] + ' – ' + b.d + ' ' + MONTHS[b.m - 1];
+  }
+  function weekOf(key) { return S.data.weeks[key]; }
+  function round1(x) { return Math.round(x * 10) / 10; }
+  function isSchoolPerson(id) { var p = person(id); return !!(p && p.school); }
+
+  function defaultWeekKey() {
+    var d = S.data;
+    return dayOf(d.today) === 'Sun' && d.weeks.next.planned ? 'next' : 'current';
+  }
+
+  function toast(text, bad) {
+    var el = document.createElement('div');
+    el.className = 'toast' + (bad ? ' bad' : '');
+    el.textContent = text;
+    var old = document.querySelector('.toast');
+    if (old) old.remove();
+    document.body.appendChild(el);
+    clearTimeout(S.toastTimer);
+    S.toastTimer = setTimeout(function () { el.remove(); }, bad ? 6000 : 3200);
+  }
+
+  // --------------------------------------------------------------- render
+  function render() {
+    if (!S.data) return;
+    var v = VIEWS[S.tab]();
+    document.getElementById('main').innerHTML = (S.data.problems.length ? problemsBanner() : '') + v.html;
+    document.getElementById('save-bar').innerHTML = v.save || '';
+    Array.prototype.forEach.call(document.querySelectorAll('nav button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-tab') === S.tab);
+    });
+    var chip = document.getElementById('me-chip');
+    chip.innerHTML = S.me ? dot(S.me) + esc(pname(S.me)) : 'Who are you?';
+    document.getElementById('hdr-sub').textContent = nice(S.data.today);
+    badge('nb-conflicts', S.data.conflicts.next.length + S.data.conflicts.current.length);
+    var mine = S.me && S.data.checkIn.next[S.me];
+    badge('nb-checkin', mine && !mine.answered ? '!' : 0);
+    // Only until someone has answered once; after that it's on demand, never weekly.
+    badge('nb-compare', S.me && answeredCount(S.me) === 0 ? '!' : 0);
+  }
+  function badge(id, n) { var el = document.getElementById(id); el.hidden = !n; el.textContent = n; }
+  function problemsBanner() {
+    return '<div class="banner bad"><b>The sheet needs a fix.</b> ' + esc(S.data.problems[0]) +
+      (S.data.problems.length > 1 ? ' (+' + (S.data.problems.length - 1) + ' more)' : '') + '</div>';
+  }
+
+  var VIEWS = {};
+
+  // ----------------------------------------------------------------- week
+  VIEWS.week = function () {
+    var w = weekOf(S.weekKey);
+    var h = '<div class="seg">' + segBtn('week-key', 'current', 'This week', S.weekKey === 'current') +
+      segBtn('week-key', 'next', 'Next week', S.weekKey === 'next') + '</div>';
+    h += '<div class="row" style="margin:0 2px 4px"><span class="sub">' + range(w.week) + '</span>' +
+      '<span class="toggle">Only mine <button class="switch' + (S.mineOnly ? ' on' : '') + '" data-act="mine" aria-label="Only mine"></button></span></div>';
+    if (!w.planned) {
+      h += '<div class="card empty"><b>Not planned yet</b>The planner runs on Sunday at 19:15, after the check-in.' +
+        (S.weekKey === 'next' ? '<p><button class="btn ghost small" data-act="rerun" data-date="' + w.week + '">Plan it now</button></p>' : '') + '</div>';
+      return { html: h };
+    }
+    var past = w.days.filter(function (d) { return d.past; });
+    if (past.length && !S.showPast) {
+      h += '<button class="past-days" data-act="show-past">' + past[0].day + (past.length > 1 ? '–' + past[past.length - 1].day : '') +
+        ' are over · show</button>';
+    }
+    w.days.forEach(function (d) {
+      if (d.past && !S.showPast) return;
+      var tasks = S.mineOnly ? d.tasks.filter(function (t) { return t.person === S.me; }) : d.tasks;
+      h += '<div class="card day' + (d.today ? ' today' : '') + '" style="padding:0' + (d.past ? ';opacity:.6' : '') + '">' +
+        '<div class="day-head"><b>' + esc(nice(d.date)) + (d.today ? '<span class="badge">Today</span>' : '') + '</b>' +
+        (S.mineOnly ? '' : '<span class="sub">' + d.tasks.filter(function (t) { return t.person; }).length + ' of ' + d.tasks.length + '</span>') + '</div>';
+      if (!tasks.length) h += '<div class="free">Nothing for you. Free day!</div>';
+      tasks.forEach(function (t) { h += taskRow(t); });
+      h += '</div>';
+    });
+    h += fairness(w);
+    h += '<button class="btn ghost block" data-act="print" style="margin-top:6px">Print for the whiteboard</button>';
+    return { html: h };
+  };
+
+  function taskRow(t) {
+    var notes = [];
+    if (t.how === 'lock') notes.push('agreed on Sunday');
+    if (t.how === 'usual') notes.push('usual');
+    if (t.swap) notes.push('swapped with ' + pname(t.planned));
+    if (t.early) notes.push('bought the day before');
+    var right = t.person ? pill(t.person) : '<span class="pill none">Nobody yet</span>';
+    return '<div class="task' + (t.person && t.person === S.me ? ' mine' : '') + '"><span class="t">' + esc(tname(t.taskId)) +
+      (notes.length ? '<span class="note">' + esc(notes.join(' · ')) + '</span>' : '') +
+      (!t.person ? '<span class="note" style="color:var(--danger)">See Conflicts</span>' : '') + '</span>' + right + '</div>';
+  }
+
+  function fairness(w) {
+    if (!w.ledger.length) return '';
+    var max = Math.max.apply(null, w.ledger.map(function (l) { return Math.max(l.effort, l.target); })) || 1;
+    var h = '<div class="card"><h3>Effort points this week</h3><p class="sub" style="margin-top:-4px">Bar: planned. Line: fair share for the week' +
+      ' (lower when busy, higher when catching up).</p>';
+    w.ledger.forEach(function (l) {
+      h += '<div class="fair-row"><span>' + esc(pname(l.person)) + '</span><div class="bar"><i class="c-' + pc(l.person) +
+        '" style="width:' + (100 * l.effort / max).toFixed(1) + '%"></i><i style="left:calc(' + (100 * l.target / max).toFixed(1) +
+        '% - 1px);width:2px;background:#1d2124"></i></div><span class="n">' + round1(l.effort) + ' / ' + round1(l.target) + '</span></div>';
+      var notes = [];
+      if (l.capacity && l.capacity !== 'normal') notes.push(l.capacity.replace('_', ' ') + ' week');
+      if (Math.abs(l.carryIn) >= 0.5) notes.push(l.carryIn < 0 ? 'catching up ' + round1(-l.carryIn) : round1(l.carryIn) + ' ahead');
+      if (notes.length) h += '<div class="sub" style="margin:-4px 0 4px 80px;font-size:13px">' + esc(notes.join(' · ')) + '</div>';
+    });
+    return h + '</div>';
+  }
+
+  function segBtn(act, val, label, on, count) {
+    return '<button class="' + (on ? 'on' : '') + '" data-act="' + act + '" data-val="' + val + '">' + label +
+      (count ? '<span class="count">' + count + '</span>' : '') + '</button>';
+  }
+
+  function printSheet() {
+    var w = weekOf(S.weekKey);
+    var h = '<h1>Chores · ' + esc(range(w.week)) + '</h1><table><tr><th></th>';
+    w.days.forEach(function (d) { h += '<th>' + esc(nice(d.date)) + '</th>'; });
+    h += '</tr>';
+    S.data.tasks.forEach(function (t) {
+      h += '<tr><th>' + esc(t.name) + '</th>';
+      w.days.forEach(function (d) {
+        var s = d.tasks.filter(function (x) { return x.taskId === t.id; })[0];
+        h += '<td>' + (s ? (s.person ? esc(pname(s.person)) : '?') + (s.early ? ' (early)' : '') : '–') + '</td>';
+      });
+      h += '</tr>';
+    });
+    document.getElementById('print').innerHTML = h + '</table>';
+    window.print();
+  }
+
+  // ------------------------------------------------------------- check-in
+  VIEWS.checkin = function () {
+    var d = S.data;
+    var key = S.ciKey;
+    var week = d.weeks[key].week;
+    var pid = S.ciFor || S.me;
+    var h = '<div class="seg">' + segBtn('ci-key', 'next', 'Next week', key === 'next') +
+      segBtn('ci-key', 'current', 'This week', key === 'current') + '</div>';
+    if (key === 'next') {
+      h += '<div class="banner info"><b>' + range(week) + '.</b> Open until ' + FULL_DAY[dayOf(d.checkIn.deadline.date)] + ' ' +
+        esc(parts(d.checkIn.deadline.date).d + ' ' + MONTHS[parts(d.checkIn.deadline.date).m - 1]) + ', ' + d.checkIn.deadline.time +
+        '. The plan is made right after.</div>';
+    } else {
+      h += '<div class="banner warn"><b>Something changed this week?</b> A sick day or a late meeting: add it here, save, then re-plan from today. ' +
+        'Days that are over stay as they are.</div>';
+    }
+    h += '<div class="people-status">';
+    d.people.forEach(function (p) {
+      var st = d.checkIn[key][p.id];
+      h += '<button class="pstat' + (p.id === pid ? ' sel' : '') + '" data-act="ci-for" data-val="' + p.id + '"><b>' + esc(p.name) + '</b>' +
+        (st.answered ? '<span class="ok">✓ done</span>' : '<span class="wait">waiting</span>') + '</button>';
+    });
+    h += '</div>';
+    if (!pid) return { html: h + '<div class="card empty">Tap your name above.</div>' };
+    var f = formFor(week, key, pid);
+    var mineNote = pid !== S.me && S.me ? ' <span class="sub">(you are filling in for ' + esc(pname(pid)) + ')</span>' : '';
+    h += '<h2>' + esc(pname(pid)) + '’s week' + '</h2>' + mineNote;
+    if (S.replanOffer && key === 'current') {
+      h += '<div class="card"><b>Saved.</b> Re-plan the rest of the week with this change?<p>' +
+        '<button class="btn block" data-act="rerun" data-date="' + d.today + '">Re-plan from today</button></p></div>';
+    }
+
+    if (isSchoolPerson(pid)) {
+      h += '<div class="card"><div class="row"><div class="field-label">School times</div>' +
+        '<button class="btn link small" data-act="copy-school">Same as last week</button></div>';
+      DAYS.forEach(function (day) {
+        var s = f.school[day];
+        h += '<div class="school-row"><span class="d">' + day + '</span><button class="switch' + (s.on ? ' on' : '') +
+          '" data-act="school-on" data-day="' + day + '" aria-label="School on ' + day + '"></button>' +
+          (s.on ? '<input type="time" data-bind="school.' + day + '.start" value="' + esc(s.start) + '" aria-label="Start">' +
+            '<input type="time" data-bind="school.' + day + '.end" value="' + esc(s.end) + '" aria-label="End">'
+            : '<span class="off">No school</span>') + '</div>';
+      });
+      h += '</div>';
+    }
+    var p = person(pid);
+    if (p.work) {
+      h += '<div class="card"><div class="field-label">Work days</div><div class="chips">';
+      DAYS.forEach(function (day) {
+        h += '<button class="chip' + (f.work.indexOf(day) >= 0 ? ' on' : '') + '" data-act="work-day" data-day="' + day + '">' + day + '</button>';
+      });
+      h += '</div><p class="sub" style="margin-top:10px">Hours ' + esc(p.work.start + '–' + p.work.end) + ' on work days. They don’t move.</p></div>';
+    }
+    h += '<div class="card"><div class="field-label">How much room do you have?</div><div class="seg3">' +
+      [['normal', 'Normal', 'usual share'], ['busy', 'Busy', 'a bit less'], ['very busy', 'Very busy', 'much less']].map(function (c) {
+        return '<button class="' + (f.capacity === c[0] ? 'on' : '') + '" data-act="capacity" data-val="' + c[0] + '">' + c[1] +
+          '<small>' + c[2] + '</small></button>';
+      }).join('') + '</div><p class="sub" style="margin-top:10px">A busy week now means a bit more later, so it evens out.</p></div>';
+
+    h += '<div class="card"><div class="field-label">Other busy times</div>';
+    if (!f.busy.length) h += '<p class="sub">Dentist, training, a party… anything that makes you unavailable.</p>';
+    f.busy.forEach(function (b, i) {
+      h += '<div class="busy-item"><div class="row"><select data-bind="busy.' + i + '.day" aria-label="Day" style="flex:1">' +
+        DAYS.map(function (day) { return '<option' + (b.day === day ? ' selected' : '') + '>' + day + '</option>'; }).join('') +
+        '</select><span class="toggle" style="white-space:nowrap">All day <button class="switch' + (b.allDay ? ' on' : '') +
+        '" data-act="busy-allday" data-i="' + i + '" aria-label="All day"></button></span>' +
+        '<button class="x" data-act="busy-del" data-i="' + i + '" aria-label="Remove">×</button></div>' +
+        (b.allDay ? '' : '<input type="time" data-bind="busy.' + i + '.start" value="' + esc(b.start) + '" aria-label="From">' +
+          '<input type="time" data-bind="busy.' + i + '.end" value="' + esc(b.end) + '" aria-label="Until">') +
+        '<input class="full" type="text" placeholder="What is it?" data-bind="busy.' + i + '.label" value="' + esc(b.label) + '"></div>';
+    });
+    h += '<button class="btn ghost small" data-act="busy-add">+ Add a busy time</button></div>';
+
+    h += '<div class="card"><div class="field-label">Guests for dinner</div><div class="chips">';
+    DAYS.forEach(function (day) {
+      h += '<button class="chip' + (f.visitors.indexOf(day) >= 0 ? ' on' : '') + '" data-act="visitor-day" data-day="' + day + '">' + day + '</button>';
+    });
+    h += '</div>' + (f.visitors.length ? '<input type="text" style="margin-top:10px" placeholder="Who is coming? (optional)" data-bind="visitorLabel" value="' +
+      esc(f.visitorLabel) + '">' : '') + '<p class="sub" style="margin-top:10px">Kitchen tasks count for more on those days.</p></div>';
+
+    var st = d.checkIn[key][pid];
+    if (st.answered && st.entered) h += '<p class="sub" style="text-align:center">Last saved ' + esc(st.entered) + '</p>';
+    return { html: h, save: '<div class="sticky-save"><button class="btn block" data-act="ci-save">Save ' +
+      esc(pid === S.me ? 'my' : pname(pid) + '’s') + ' check-in</button></div>' };
+  };
+
+  function formFor(week, key, pid) {
+    var fkey = week + '|' + pid;
+    if (S.form && S.form.key === fkey) return S.form;
+    var items = S.data.checkIn[key][pid].items;
+    var p = person(pid);
+    var f = { key: fkey, week: week, pid: pid, school: {}, work: p.work ? p.work.days.slice() : [], capacity: 'normal',
+      busy: [], visitors: [], visitorLabel: '' };
+    DAYS.forEach(function (day, i) { f.school[day] = { on: i < 5, start: '', end: '' }; });
+    var workRows = items.filter(function (x) { return x.item === 'Work day'; });
+    if (workRows.length) f.work = workRows.filter(function (x) { return DAYS.indexOf(x.day) >= 0 && x.value !== 'none'; }).map(function (x) { return x.day; });
+    items.forEach(function (x) {
+      if (x.item === 'School' && f.school[x.day]) {
+        f.school[x.day] = x.start && x.end ? { on: true, start: x.start, end: x.end } : { on: false, start: '', end: '' };
+      } else if (x.item === 'Capacity') f.capacity = x.value.replace('_', ' ') || 'normal';
+      else if (x.item === 'Busy') f.busy.push({ day: x.day || 'Mon', allDay: !x.start, start: x.start, end: x.end, label: x.label });
+      else if (x.item === 'Visitors') { if (f.visitors.indexOf(x.day) < 0) f.visitors.push(x.day); f.visitorLabel = x.label || f.visitorLabel; }
+    });
+    S.form = f;
+    return f;
+  }
+
+  function formItems(f) {
+    var items = [];
+    var p = person(f.pid);
+    if (isSchoolPerson(f.pid)) {
+      DAYS.forEach(function (day) {
+        var s = f.school[day];
+        if (s.on && (!s.start || !s.end)) throw new Error('Fill in the school times for ' + FULL_DAY[day] + ', or switch it off.');
+        items.push(s.on ? { item: 'School', day: day, start: s.start, end: s.end } : { item: 'School', day: day, value: 'none' });
+      });
+    }
+    if (p.work) {
+      var same = f.work.length === p.work.days.length && f.work.every(function (d) { return p.work.days.indexOf(d) >= 0; });
+      if (!same) {
+        if (!f.work.length) items.push({ item: 'Work day', value: 'none' });
+        DAYS.forEach(function (day) { if (f.work.indexOf(day) >= 0) items.push({ item: 'Work day', day: day }); });
+      }
+    }
+    items.push({ item: 'Capacity', value: f.capacity });
+    f.busy.forEach(function (b) {
+      if (!b.allDay && (!b.start || !b.end)) throw new Error('A busy time on ' + FULL_DAY[b.day] + ' needs a start and an end, or switch on “All day”.');
+      items.push(b.allDay ? { item: 'Busy', day: b.day, label: b.label || 'Busy' } :
+        { item: 'Busy', day: b.day, start: b.start, end: b.end, label: b.label || 'Busy' });
+    });
+    f.visitors.forEach(function (day) { items.push({ item: 'Visitors', day: day, label: f.visitorLabel }); });
+    return items;
+  }
+
+  function copySchool() {
+    var f = S.form;
+    var src = S.ciKey === 'next' ? S.data.checkIn.current : S.data.checkIn.previous;
+    var rows = (src[f.pid] || { items: [] }).items.filter(function (x) { return x.item === 'School'; });
+    if (!rows.length) return toast('No school times from last week to copy.', true);
+    rows.forEach(function (x) {
+      if (f.school[x.day]) f.school[x.day] = x.start && x.end ? { on: true, start: x.start, end: x.end } : { on: false, start: '', end: '' };
+    });
+    toast('Copied. Check them, then save.');
+    render();
+  }
+
+  // ------------------------------------------------------------- compare
+  function pairKey(a, b) { return a < b ? a + '|' + b : b + '|' + a; }
+  function answeredCount(pid) { return Object.keys(S.data.comparisons.answers[pid] || {}).length; }
+
+  VIEWS.compare = function () {
+    var pid = S.me;
+    if (!pid) return { html: '<div class="card empty">Tell us who you are first.</div>' };
+    var pairs = S.data.comparisons.pairs;
+    var saved = S.data.comparisons.answers[pid] || {};
+    var draft = S.cmpDraft;
+    var done = pairs.filter(function (p) { var k = pairKey(p[0], p[1]); return draft[k] || (!S.cmpRedo && saved[k]); }).length;
+    var nDraft = Object.keys(draft).length;
+    var h = '<h2>Which is heavier for you?</h2><p class="sub">21 quick questions, about 2 minutes, once. A task you find light counts a bit less ' +
+      'for you, so you get it more often, and the week still adds up fairly. Come back any time your feelings about a task change.</p>' +
+      '<div class="progress"><i style="width:' + (100 * done / pairs.length).toFixed(0) + '%"></i></div>' +
+      '<div class="sub" style="text-align:right">' + done + ' of ' + pairs.length + '</div>';
+    var next = pairs.filter(function (p) {
+      var k = pairKey(p[0], p[1]);
+      return !draft[k] && (S.cmpRedo || !saved[k]) && !S.cmpSkip[k];
+    })[0];
+    if (next) {
+      var flip = (pairs.indexOf(next) % 2) === 1;
+      var a = flip ? next[1] : next[0], b = flip ? next[0] : next[1];
+      h += '<div class="card q"><div class="ask">For you, which takes more out of you?</div>' +
+        '<button class="choice" data-act="cmp" data-a="' + a + '" data-b="' + b + '" data-h="' + a + '">' + esc(tname(a)) + '</button>' +
+        '<div class="or">or</div>' +
+        '<button class="choice" data-act="cmp" data-a="' + a + '" data-b="' + b + '" data-h="' + b + '">' + esc(tname(b)) + '</button>' +
+        '<div class="row" style="margin-top:8px"><button class="btn link small" data-act="cmp-back"' + (nDraft ? '' : ' disabled') + '>← Back</button>' +
+        '<button class="btn link small" data-act="cmp-skip" data-k="' + pairKey(a, b) + '">Skip</button></div></div>';
+    } else {
+      h += '<div class="card"><h3>' + (nDraft ? 'All answered. Save them below.' : 'Your answers') + '</h3>' +
+        '<p class="sub" style="margin-top:-4px">Tap a line to change your mind.</p>';
+      pairs.forEach(function (p) {
+        var k = pairKey(p[0], p[1]);
+        var heavy = draft[k] || saved[k];
+        if (!heavy) return;
+        var light = heavy === p[0] ? p[1] : p[0];
+        h += '<button class="ans' + (draft[k] ? ' draft' : '') + '" data-act="cmp-flip" data-a="' + p[0] + '" data-b="' + p[1] + '" data-h="' + light + '">' +
+          '<span><span class="h">' + esc(tname(heavy)) + '</span> <span class="l">is heavier than ' + esc(tname(light)) + '</span></span><span class="l">⇄</span></button>';
+      });
+      h += '<p><button class="btn ghost small" data-act="cmp-redo">Answer all again</button></p></div>';
+    }
+    return { html: h, save: nDraft ? '<div class="sticky-save"><button class="btn block" data-act="cmp-save">Save ' + nDraft +
+      ' answer' + (nDraft > 1 ? 's' : '') + '</button></div>' : '' };
+  };
+
+  // ----------------------------------------------------------- conflicts
+  VIEWS.conflicts = function () {
+    var d = S.data;
+    var key = S.cfKey || (d.conflicts.next.length || !d.conflicts.current.length ? 'next' : 'current');
+    var list = d.conflicts[key];
+    var week = d.weeks[key].week;
+    var h = '<div class="seg">' + segBtn('cf-key', 'next', 'Next week', key === 'next', d.conflicts.next.length) +
+      segBtn('cf-key', 'current', 'This week', key === 'current', d.conflicts.current.length) + '</div>';
+    if (!list.length) {
+      return { html: h + '<div class="card empty"><b>No conflicts</b>Nothing to sort out for ' + range(week) + '.</div>' };
+    }
+    h += '<div class="banner info">' + (key === 'next'
+      ? 'Talk these over on Sunday evening. Pick an option where there is one, then re-run the planner.'
+      : 'Pick an option where there is one, then re-plan the rest of the week.') + '</div>';
+    list.forEach(function (c) {
+      h += '<div class="card"><div class="kind' + (c.kind === 'setup' ? ' setup' : '') + '">' + esc(c.label) + '</div>' +
+        '<h3 style="margin:4px 0 2px">' + esc(c.day && c.task ? nice(addDays(week, DAYS.indexOf(c.day))) + ' · ' + c.task : c.what) + '</h3>';
+      if (c.day && c.task && c.what !== c.day + ' · ' + c.task) h += '<p>' + esc(c.what) + '</p>';
+      if (c.why.length) {
+        h += '<ul class="why">' + c.why.map(function (line) {
+          var m = /^(\w+): (.*)$/.exec(line);
+          var p = m && d.people.filter(function (x) { return x.name === m[1]; })[0];
+          return '<li>' + (p ? dot(p.id) + '<span><b>' + esc(p.name) + '</b> · ' + esc(m[2]) + '</span>' : '<span>' + esc(line) + '</span>') + '</li>';
+        }).join('') + '</ul>';
+      }
+      c.options.forEach(function (o) {
+        if (o.action) {
+          h += '<div class="opt' + (o.chosen ? ' chosen' : '') + '"><span>' + esc(o.text) + '</span>' + (o.chosen
+            ? '<b style="color:var(--dana);white-space:nowrap">✓ Chosen</b>'
+            : '<button class="btn small" data-act="choose" data-week="' + week + '" data-i="' + c.index + '" data-o="' + o.index +
+              '" data-what="' + esc(c.what) + '">Choose</button>') + '</div>';
+        } else {
+          h += '<div class="opt talk"><span>' + esc(o.text) + '</span></div>';
+        }
+      });
+      h += '</div>';
+    });
+    var date = key === 'next' ? week : d.today;
+    return { html: h, save: '<div class="sticky-save"><button class="btn block" data-act="rerun" data-date="' + date + '">' +
+      (key === 'next' ? 'Re-run the planner' : 'Re-plan from today') + '</button></div>' };
+  };
+
+  // ---------------------------------------------------------------- done
+  VIEWS.done = function () {
+    var d = S.data;
+    var me = S.me;
+    var dates = d.weeks.current.days.concat(d.weeks.next.days);
+    var f = S.done;
+    var later = dates.filter(function (x) { return x.date > d.today && x.tasks.some(function (t) { return t.taskId === d.earlyTask; }); });
+    if (!f.earlyDate || !later.some(function (x) { return x.date === f.earlyDate; })) f.earlyDate = later.length ? later[0].date : '';
+    if (!f.swapDate) f.swapDate = d.today;
+    var swapDay = dates.filter(function (x) { return x.date === f.swapDate; })[0];
+    var swapTasks = swapDay ? swapDay.tasks.filter(function (t) { return t.person || t.swap; }) : [];
+    if (!swapTasks.some(function (t) { return t.taskId === f.swapTask; })) f.swapTask = swapTasks.length ? swapTasks[0].taskId : '';
+    var who = function (bind, val) {
+      return '<select data-bind="' + bind + '">' + d.people.map(function (p) {
+        return '<option value="' + p.id + '"' + ((val || me) === p.id ? ' selected' : '') + '>' + esc(p.name) + (p.id === me ? ' (me)' : '') + '</option>';
+      }).join('') + '</select>';
+    };
+
+    var h = '<h2>Done and swaps</h2><p class="sub">So the points go to whoever really did it.</p>';
+    h += '<div class="card"><h3>Bought groceries early</h3><p class="sub" style="margin-top:-4px">Shopped today for a later day? ' +
+      'That day’s Groceries comes off the plan, and the rest of the week is re-planned.</p>';
+    if (later.length) {
+      h += '<label class="f">Groceries for</label><select data-bind="earlyDate">' + later.map(function (x) {
+        var g = x.tasks.filter(function (t) { return t.taskId === d.earlyTask; })[0];
+        return '<option value="' + x.date + '"' + (x.date === f.earlyDate ? ' selected' : '') + '>' + esc(nice(x.date)) +
+          (g.early ? ' (already logged)' : g.person ? ' — ' + esc(pname(g.person)) + '’s turn' : '') + '</option>';
+      }).join('') + '</select><label class="f">Who shopped</label>' + who('earlyWho', f.earlyWho) +
+        '<p><button class="btn block" data-act="log-early">Log it</button></p>';
+    } else h += '<p class="sub">No later groceries on the plan yet.</p>';
+    h += '</div>';
+
+    h += '<div class="card"><h3>Someone else did a task</h3><p class="sub" style="margin-top:-4px">A swap or a favour. The plan stays; the points move.</p>' +
+      '<label class="f">Day</label><select data-bind="swapDate">' + dates.filter(function (x) { return x.tasks.length; }).map(function (x) {
+        return '<option value="' + x.date + '"' + (x.date === f.swapDate ? ' selected' : '') + '>' + esc(nice(x.date)) + (x.today ? ' (today)' : '') + '</option>';
+      }).join('') + '</select>';
+    if (swapTasks.length) {
+      h += '<label class="f">Task</label><select data-bind="swapTask">' + swapTasks.map(function (t) {
+        return '<option value="' + t.taskId + '"' + (t.taskId === f.swapTask ? ' selected' : '') + '>' + esc(tname(t.taskId)) + ' — planned: ' +
+          esc(pname(t.swap ? t.planned : t.person)) + '</option>';
+      }).join('') + '</select><label class="f">Who did it</label>' + who('swapWho', f.swapWho) +
+        '<label class="f">Note (optional)</label><input type="text" data-bind="note" value="' + esc(f.note) + '" placeholder="e.g. Dana has a test">' +
+        '<p><button class="btn block" data-act="log-swap">Log swap</button></p>';
+    } else h += '<p class="sub">Nothing planned that day.</p>';
+    h += '</div>';
+
+    var log = d.done.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    h += '<div class="card"><h3>Logged</h3>';
+    if (!log.length) h += '<p class="sub">Nothing logged this week or next.</p>';
+    log.forEach(function (x) {
+      var early = x.kind.toLowerCase() === 'done early';
+      h += '<div class="log"><span>' + dot(x.person) + ' <b>' + esc(pname(x.person)) + '</b> ' +
+        (early ? 'bought ' + esc(nice(x.date)) + '’s groceries early' : 'did ' + esc(tname(x.taskId)) + ' on ' + esc(nice(x.date))) +
+        (x.note ? '<span class="note sub" style="display:block;margin-left:28px">' + esc(x.note) + '</span>' : '') + '</span>' +
+        '<button class="btn ghost small" data-act="undo" data-kind="' + (early ? 'early' : 'swap') + '" data-date="' + x.date +
+        '" data-task="' + x.taskId + '">Undo</button></div>';
+    });
+    return { html: h + '</div>' };
+  };
+
+  // ----------------------------------------------------------- who am I
+  function chooseWho() {
+    var h = '<div class="shade" data-act="who-close"><div class="sheet" data-stop="1"><h2>Who’s using this?</h2>' +
+      '<p class="sub">This phone remembers it. You can change it any time from the top right.</p>';
+    S.data.people.forEach(function (p) {
+      h += '<button class="who" data-act="who-pick" data-val="' + p.id + '">' + dot(p.id) + esc(p.name) + '</button>';
+    });
+    document.getElementById('overlay').innerHTML = h + '</div></div>';
+  }
+
+  // -------------------------------------------------------------- events
+  var ACTS = {
+    reload: function () { reload(); },
+    tab: function (el) { S.tab = el.getAttribute('data-tab'); render(); window.scrollTo(0, 0); },
+    who: function () { chooseWho(); },
+    'who-close': function (el, e) { if (!e.target.closest('[data-stop]') && S.me) document.getElementById('overlay').innerHTML = ''; },
+    'who-pick': function (el) {
+      S.me = el.getAttribute('data-val'); store('vuvu.me', S.me);
+      S.ciFor = null; S.form = null; S.cmpDraft = {}; S.cmpSkip = {}; S.cmpRedo = false;
+      document.getElementById('overlay').innerHTML = ''; render();
+    },
+    'week-key': function (el) { S.weekKey = el.getAttribute('data-val'); render(); },
+    mine: function () { S.mineOnly = !S.mineOnly; render(); },
+    'show-past': function () { S.showPast = true; render(); },
+    print: function () { printSheet(); },
+    'ci-key': function (el) { S.ciKey = el.getAttribute('data-val'); S.form = null; S.replanOffer = false; render(); },
+    'ci-for': function (el) { S.ciFor = el.getAttribute('data-val'); S.form = null; S.replanOffer = false; render(); },
+    'school-on': function (el) { var s = S.form.school[el.getAttribute('data-day')]; s.on = !s.on; render(); },
+    'copy-school': function () { copySchool(); },
+    'work-day': function (el) { toggleIn(S.form.work, el.getAttribute('data-day')); render(); },
+    'visitor-day': function (el) { toggleIn(S.form.visitors, el.getAttribute('data-day')); render(); },
+    capacity: function (el) { S.form.capacity = el.getAttribute('data-val'); render(); },
+    'busy-add': function () { S.form.busy.push({ day: S.ciKey === 'current' ? dayOf(S.data.today) : 'Mon', allDay: false, start: '', end: '', label: '' }); render(); },
+    'busy-del': function (el) { S.form.busy.splice(+el.getAttribute('data-i'), 1); render(); },
+    'busy-allday': function (el) { var b = S.form.busy[+el.getAttribute('data-i')]; b.allDay = !b.allDay; render(); },
+    'ci-save': function () {
+      var f = S.form, items;
+      try { items = formItems(f); } catch (e) { return toast(e.message, true); }
+      var key = S.ciKey;
+      write(callServer('pageSaveCheckIn', { week: f.week, person: f.pid, items: items }),
+        key === 'current' ? null : 'Saved. Thanks, ' + pname(S.me) + '!').then(function () {
+        S.form = null;
+        if (key === 'current') { S.replanOffer = true; render(); window.scrollTo(0, 0); }
+      }, function () {});
+    },
+    cmp: function (el) { S.cmpDraft[pairKey(el.getAttribute('data-a'), el.getAttribute('data-b'))] = el.getAttribute('data-h'); render(); },
+    'cmp-flip': function (el) { S.cmpDraft[pairKey(el.getAttribute('data-a'), el.getAttribute('data-b'))] = el.getAttribute('data-h'); render(); },
+    'cmp-skip': function (el) { S.cmpSkip[el.getAttribute('data-k')] = true; render(); },
+    'cmp-back': function () { var ks = Object.keys(S.cmpDraft); if (ks.length) delete S.cmpDraft[ks[ks.length - 1]]; render(); },
+    'cmp-redo': function () { S.cmpRedo = true; S.cmpDraft = {}; S.cmpSkip = {}; render(); },
+    'cmp-save': function () {
+      var answers = Object.keys(S.cmpDraft).map(function (k) { var ab = k.split('|'); return { a: ab[0], b: ab[1], heavier: S.cmpDraft[k] }; });
+      write(callServer('pageSaveComparisons', { person: S.me, answers: answers }), function (r) { return r.saved + ' answers saved.'; })
+        .then(function () { S.cmpDraft = {}; S.cmpRedo = false; S.cmpSkip = {}; render(); }, function () {});
+    },
+    'cf-key': function (el) { S.cfKey = el.getAttribute('data-val'); render(); },
+    choose: function (el) {
+      write(callServer('pageChooseOption', { week: el.getAttribute('data-week'), index: +el.getAttribute('data-i'),
+        what: el.getAttribute('data-what'), option: +el.getAttribute('data-o') }), 'Chosen. Re-run the planner when you are ready.').catch(function () {});
+    },
+    rerun: function (el) {
+      write(callServer('pageRerun', { date: el.getAttribute('data-date') }), function (r) {
+        if (!r.ok) return 'Not planned: the sheet needs a fix.';
+        return 'Planned' + (r.fromDay ? ' from ' + r.fromDay : '') + '. ' + (r.unfilled ? r.unfilled + ' still open.' : 'Everything is covered.');
+      }).then(function () { S.replanOffer = false; render(); }, function () {});
+    },
+    'log-early': function () {
+      write(callServer('pageLogDone', { kind: 'early', date: S.done.earlyDate, person: S.done.earlyWho || S.me }),
+        'Logged. Re-planned from ' + dayOf(S.done.earlyDate) + '.').catch(function () {});
+    },
+    'log-swap': function () {
+      var f = S.done;
+      write(callServer('pageLogDone', { kind: 'swap', date: f.swapDate, taskId: f.swapTask, person: f.swapWho || S.me, note: f.note }),
+        function (r) { return r.removed ? 'Back to the plan: swap removed.' : 'Swap logged.'; }).then(function () { S.done.note = ''; render(); }, function () {});
+    },
+    undo: function (el) {
+      write(callServer('pageUndoDone', { kind: el.getAttribute('data-kind'), date: el.getAttribute('data-date'), taskId: el.getAttribute('data-task') }),
+        'Undone.').catch(function () {});
+    }
+  };
+
+  function toggleIn(list, x) { var i = list.indexOf(x); if (i >= 0) list.splice(i, 1); else list.push(x); }
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el || el.disabled) return;
+    var act = ACTS[el.getAttribute('data-act')];
+    if (act) act(el, e);
+  });
+
+  function bind(e) {
+    var el = e.target;
+    var path = el.getAttribute && el.getAttribute('data-bind');
+    if (!path) return;
+    var keys = path.split('.');
+    var root = S.tab === 'done' ? S.done : S.form;
+    if (!root) return;
+    var o = root;
+    for (var i = 0; i < keys.length - 1; i++) o = o[keys[i]];
+    o[keys[keys.length - 1]] = el.value;
+    if (e.type === 'change' && S.tab === 'done' && (path === 'swapDate')) render();
+  }
+  document.addEventListener('input', bind);
+  document.addEventListener('change', bind);
+
+  reload();
+})();
+</script>
+</body>
+</html>
