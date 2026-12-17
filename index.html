@@ -124,6 +124,16 @@
   .board .bl b { font-weight: 650; display: block; }
   .board .bl i { font-style: normal; white-space: nowrap; color: #3a3f43; }
   .board .past { opacity: .55; }
+  /* Landscape phone: the table uses the full width, all 7 days in view */
+  @media (orientation: landscape) and (min-width: 600px) {
+    .board-wrap { width: calc(100vw - 28px - env(safe-area-inset-left) - env(safe-area-inset-right));
+      margin-left: calc(50% - 50vw + 14px + env(safe-area-inset-left)); margin-right: 0; padding: 0; }
+    table.board { width: 100%; table-layout: fixed; }
+    .board th.rh { width: 104px; }
+    .board .bl { max-width: none; }
+  }
+  /* Short landscape screens: the header scrolls away, leaving room for the week */
+  @media (orientation: landscape) and (max-height: 500px) { header { position: static; } }
   /* Day view */
   .days7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 6px 0 4px; }
   .days7 button { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 6px 0; min-height: 44px;
