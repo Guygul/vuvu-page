@@ -314,7 +314,7 @@
     ciKey: 'next', ciFor: null, form: null, replanOffer: false,
     cmpDraft: {}, cmpRedo: false, cmpSkip: {},
     cfKey: null,
-    done: { earlyDate: '', earlyWho: '', swapDate: '', swapTask: '', swapWho: '', note: '' },
+    done: { swapDate: '', swapTask: '', swapWho: '', note: '' },
     toastTimer: null
   };
   var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -920,8 +920,6 @@
     var me = S.me;
     var dates = d.weeks.current.days.concat(d.weeks.next.days);
     var f = S.done;
-    var later = dates.filter(function (x) { return x.date > d.today && x.tasks.some(function (t) { return t.taskId === d.earlyTask; }); });
-    if (!f.earlyDate || !later.some(function (x) { return x.date === f.earlyDate; })) f.earlyDate = later.length ? later[0].date : '';
     if (!f.swapDate) f.swapDate = d.today;
     var swapDay = dates.filter(function (x) { return x.date === f.swapDate; })[0];
     var swapTasks = swapDay ? swapDay.tasks.filter(function (t) { return t.person || t.swap; }) : [];
@@ -933,18 +931,7 @@
     };
 
     var h = '<h2>Done and swaps</h2><p class="sub">So the points go to whoever really did it.</p>';
-    h += '<div class="card"><h3>Bought groceries early</h3><p class="sub" style="margin-top:-4px">Shopped today for a later day? ' +
-      'That day’s Groceries comes off the plan, and the rest of the week is re-planned.</p>';
-    if (later.length) {
-      h += '<label class="f">Groceries for</label><select data-bind="earlyDate">' + later.map(function (x) {
-        var g = x.tasks.filter(function (t) { return t.taskId === d.earlyTask; })[0];
-        return '<option value="' + x.date + '"' + (x.date === f.earlyDate ? ' selected' : '') + '>' + esc(nice(x.date)) +
-          (g.early ? ' (already logged)' : g.person ? ' — ' + esc(pname(g.person)) + '’s turn' : '') + '</option>';
-      }).join('') + '</select><label class="f">Who shopped</label>' + who('earlyWho', f.earlyWho) +
-        '<p><button class="btn block" data-act="log-early">Log it</button></p>';
-    } else h += '<p class="sub">No later groceries on the plan yet.</p>';
-    h += '</div>';
-
+    // Groceries-early card removed (Guy, 17 Dec 2026); logDone 'early' stays, dormant.
     h += '<div class="card"><h3>Someone else did a task</h3><p class="sub" style="margin-top:-4px">A swap or a favour. The plan stays; the points move.</p>' +
       '<label class="f">Day</label><select data-bind="swapDate">' + dates.filter(function (x) { return x.tasks.length; }).map(function (x) {
         return '<option value="' + x.date + '"' + (x.date === f.swapDate ? ' selected' : '') + '>' + esc(nice(x.date)) + (x.today ? ' (today)' : '') + '</option>';
@@ -1055,10 +1042,6 @@
         if (!r.ok) return 'Not planned: the sheet needs a fix.';
         return 'Planned' + (r.fromDay ? ' from ' + r.fromDay : '') + '. ' + (r.unfilled ? r.unfilled + ' still open.' : 'Everything is covered.');
       }).then(function () { S.replanOffer = false; render(); }, function () {});
-    },
-    'log-early': function () {
-      write(callServer('pageLogDone', { kind: 'early', date: S.done.earlyDate, person: S.done.earlyWho || S.me }),
-        'Logged. Re-planned from ' + dayOf(S.done.earlyDate) + '.').catch(function () {});
     },
     'log-swap': function () {
       var f = S.done;
