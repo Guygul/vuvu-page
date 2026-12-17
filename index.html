@@ -236,7 +236,7 @@
 <div id="save-bar"></div>
 <nav>
   <div class="in">
-    <button data-act="tab" data-tab="week"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>Week</button>
+    <button data-act="tab" data-tab="week"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>Week<span class="nb" id="nb-week" hidden></span></button>
     <button data-act="tab" data-tab="checkin"><svg viewBox="0 0 24 24"><path d="M9 4.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6.5a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="3" rx="1"/><path d="m9 13.5 2 2 4-4"/></svg>Check-in<span class="nb" id="nb-checkin" hidden></span></button>
     <button data-act="tab" data-tab="compare"><svg viewBox="0 0 24 24"><path d="M12 3v18M5 7h14M5 7l-3 7a4 4 0 0 0 6 0zM19 7l-3 7a4 4 0 0 0 6 0zM8 21h8"/></svg>Compare<span class="nb" id="nb-compare" hidden></span></button>
     <button data-act="tab" data-tab="conflicts"><svg viewBox="0 0 24 24"><path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4.5M12 17h.01"/></svg>Conflicts<span class="nb" id="nb-conflicts" hidden></span></button>
@@ -399,6 +399,8 @@
     badge('nb-conflicts', S.data.conflicts.next.length + S.data.conflicts.current.length);
     var mine = S.me && S.data.checkIn.next[S.me];
     badge('nb-checkin', mine && !mine.answered ? '!' : 0);
+    var nc = S.data.weeks.next.confirm;
+    badge('nb-week', S.me && nc && nc.status === 'draft' && nc.waiting.indexOf(S.me) >= 0 ? '!' : 0);
     // Only until someone has answered once; after that it's on demand, never weekly.
     badge('nb-compare', S.me && answeredCount(S.me) === 0 ? '!' : 0);
   }
@@ -422,6 +424,7 @@
         (S.weekKey === 'next' ? '<p><button class="btn ghost small" data-act="rerun" data-date="' + w.week + '">Plan it now</button></p>' : '') + '</div>';
       return { html: h };
     }
+    h += confirmCard(w);
     var past = w.days.filter(function (d) { return d.past; });
     if (past.length && !S.showPast) {
       h += '<button class="past-days" data-act="show-past">' + past[0].day + (past.length > 1 ? '–' + past[past.length - 1].day : '') +
@@ -441,6 +444,23 @@
     h += '<button class="btn ghost block" data-act="print" style="margin-top:6px">Print for the whiteboard</button>';
     return { html: h };
   };
+
+  // Draft week: everyone confirms their own week; all four = planned in.
+  function confirmCard(w) {
+    var c = w.confirm;
+    if (!c || c.status === 'none') return '';
+    var names = function (ids) { return ids.map(pname).join(', '); };
+    if (c.status === 'confirmed') return '<div class="banner info"><b>Planned in.</b> Everyone confirmed this week.</div>';
+    if (c.status === 'stands') {
+      return '<div class="banner warn"><b>Not confirmed by ' + esc(names(c.waiting)) + '.</b> The draft is the plan.</div>';
+    }
+    var h = '<div class="card"><b>Draft.</b> Check your tasks, then confirm your week. A change re-plans the draft and everyone confirms again.' +
+      '<p class="sub">' + (c.confirmed.length ? 'Confirmed: ' + esc(names(c.confirmed)) + '. ' : '') + 'Waiting for: ' + esc(names(c.waiting)) + '.</p>';
+    if (S.me && c.waiting.indexOf(S.me) >= 0) {
+      h += '<p><button class="btn block" data-act="confirm" data-week="' + w.week + '">My week is fine, ' + esc(pname(S.me)) + '</button></p>';
+    } else if (S.me) h += '<p class="sub">You confirmed.</p>';
+    return h + '</div>';
+  }
 
   function taskRow(t) {
     var notes = [];
@@ -847,7 +867,7 @@
       try { items = formItems(f); } catch (e) { return toast(e.message, true); }
       var key = S.ciKey;
       write(callServer('pageSaveCheckIn', { week: f.week, person: f.pid, items: items }),
-        key === 'current' ? null : 'Saved. Thanks, ' + pname(S.me) + '!').then(function () {
+        key === 'current' ? null : function (r) { return 'Saved. Thanks, ' + pname(S.me) + '!' + (r.replanned ? ' The draft is re-planned.' : ''); }).then(function () {
         S.form = null;
         if (key === 'current') { S.replanOffer = true; render(); window.scrollTo(0, 0); }
       }, function () {});
@@ -865,7 +885,14 @@
     'cf-key': function (el) { S.cfKey = el.getAttribute('data-val'); render(); },
     choose: function (el) {
       write(callServer('pageChooseOption', { week: el.getAttribute('data-week'), index: +el.getAttribute('data-i'),
-        what: el.getAttribute('data-what'), option: +el.getAttribute('data-o') }), 'Chosen. Re-run the planner when you are ready.').catch(function () {});
+        what: el.getAttribute('data-what'), option: +el.getAttribute('data-o') }), function (r) {
+        return r.replanned ? 'Chosen. The draft is re-planned.' : 'Chosen. Re-run the planner when you are ready.';
+      }).catch(function () {});
+    },
+    confirm: function (el) {
+      write(callServer('pageConfirmWeek', { week: el.getAttribute('data-week'), person: S.me }), function (r) {
+        return r.status === 'confirmed' ? 'Confirmed. Everyone did: the week is planned in.' : 'Confirmed. Thanks, ' + pname(S.me) + '!';
+      }).catch(function () {});
     },
     rerun: function (el) {
       write(callServer('pageRerun', { date: el.getAttribute('data-date') }), function (r) {
