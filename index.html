@@ -520,8 +520,7 @@
     }
 
     if (isSchoolPerson(pid)) {
-      h += '<div class="card"><div class="row"><div class="field-label">School times</div>' +
-        '<button class="btn link small" data-act="copy-school">Same as last week</button></div>';
+      h += '<div class="card"><div class="field-label">School times</div>' + carriedNote(pid, 'School');
       DAYS.forEach(function (day) {
         var s = f.school[day];
         h += '<div class="school-row"><span class="d">' + day + '</span><button class="switch' + (s.on ? ' on' : '') +
@@ -534,20 +533,36 @@
     }
     var p = person(pid);
     if (p.work) {
-      h += '<div class="card"><div class="field-label">Work days</div><div class="chips">';
+      h += '<div class="card"><div class="field-label">Work days and hours</div>' + carriedNote(pid, 'Work day');
       DAYS.forEach(function (day) {
-        h += '<button class="chip' + (f.work.indexOf(day) >= 0 ? ' on' : '') + '" data-act="work-day" data-day="' + day + '">' + day + '</button>';
+        var s = f.work[day];
+        h += '<div class="school-row"><span class="d">' + day + '</span><button class="switch' + (s.on ? ' on' : '') +
+          '" data-act="work-on" data-day="' + day + '" aria-label="Work on ' + day + '"></button>' +
+          (s.on ? '<input type="time" data-bind="work.' + day + '.start" value="' + esc(s.start) + '" aria-label="Start">' +
+            '<input type="time" data-bind="work.' + day + '.end" value="' + esc(s.end) + '" aria-label="End">'
+            : '<span class="off">Not working</span>') + '</div>';
       });
-      h += '</div><p class="sub" style="margin-top:10px">Hours ' + esc(p.work.start + '–' + p.work.end) + ' on work days. They don’t move.</p></div>';
+      h += '</div>';
     }
+    h += '<div class="card"><div class="field-label">Regular activities</div>' + carriedNote(pid, 'Activity');
+    if (!f.acts.length) h += '<p class="sub">Training, music lessons… every week until you change them.</p>';
+    f.acts.forEach(function (b, i) {
+      h += '<div class="busy-item"><div class="row"><select data-bind="acts.' + i + '.day" aria-label="Day" style="flex:1">' +
+        DAYS.map(function (day) { return '<option' + (b.day === day ? ' selected' : '') + '>' + day + '</option>'; }).join('') +
+        '</select><button class="x" data-act="act-del" data-i="' + i + '" aria-label="Remove">×</button></div>' +
+        '<input type="time" data-bind="acts.' + i + '.start" value="' + esc(b.start) + '" aria-label="From">' +
+        '<input type="time" data-bind="acts.' + i + '.end" value="' + esc(b.end) + '" aria-label="Until">' +
+        '<input class="full" type="text" placeholder="What is it?" data-bind="acts.' + i + '.label" value="' + esc(b.label) + '"></div>';
+    });
+    h += '<button class="btn ghost small" data-act="act-add">+ Add an activity</button></div>';
     h += '<div class="card"><div class="field-label">How much room do you have?</div><div class="seg3">' +
       [['normal', 'Normal', 'usual share'], ['busy', 'Busy', 'a bit less'], ['very busy', 'Very busy', 'much less']].map(function (c) {
         return '<button class="' + (f.capacity === c[0] ? 'on' : '') + '" data-act="capacity" data-val="' + c[0] + '">' + c[1] +
           '<small>' + c[2] + '</small></button>';
       }).join('') + '</div><p class="sub" style="margin-top:10px">A busy week now means a bit more later, so it evens out.</p></div>';
 
-    h += '<div class="card"><div class="field-label">Other busy times</div>';
-    if (!f.busy.length) h += '<p class="sub">Dentist, training, a party… anything that makes you unavailable.</p>';
+    h += '<div class="card"><div class="field-label">Other busy times this week</div>';
+    if (!f.busy.length) h += '<p class="sub">Dentist, a party… anything just this week that makes you unavailable.</p>';
     f.busy.forEach(function (b, i) {
       h += '<div class="busy-item"><div class="row"><select data-bind="busy.' + i + '.day" aria-label="Day" style="flex:1">' +
         DAYS.map(function (day) { return '<option' + (b.day === day ? ' selected' : '') + '>' + day + '</option>'; }).join('') +
@@ -560,12 +575,6 @@
     });
     h += '<button class="btn ghost small" data-act="busy-add">+ Add a busy time</button></div>';
 
-    h += '<div class="card"><div class="field-label">Guests for dinner</div><div class="chips">';
-    DAYS.forEach(function (day) {
-      h += '<button class="chip' + (f.visitors.indexOf(day) >= 0 ? ' on' : '') + '" data-act="visitor-day" data-day="' + day + '">' + day + '</button>';
-    });
-    h += '</div>' + (f.visitors.length ? '<input type="text" style="margin-top:10px" placeholder="Who is coming? (optional)" data-bind="visitorLabel" value="' +
-      esc(f.visitorLabel) + '">' : '') + '<p class="sub" style="margin-top:10px">Kitchen tasks count for more on those days.</p></div>';
 
     var st = d.checkIn[key][pid];
     if (st.answered && st.entered) h += '<p class="sub" style="text-align:center">Last saved ' + esc(st.entered) + '</p>';
@@ -578,17 +587,22 @@
     if (S.form && S.form.key === fkey) return S.form;
     var items = S.data.checkIn[key][pid].items;
     var p = person(pid);
-    var f = { key: fkey, week: week, pid: pid, school: {}, work: p.work ? p.work.days.slice() : [], capacity: 'normal',
-      busy: [], visitors: [], visitorLabel: '' };
-    DAYS.forEach(function (day, i) { f.school[day] = { on: i < 5, start: '', end: '' }; });
+    var f = { key: fkey, week: week, pid: pid, school: {}, work: {}, capacity: 'normal', busy: [], acts: [] };
+    DAYS.forEach(function (day, i) {
+      f.school[day] = { on: i < 5, start: '', end: '' };
+      if (p.work) f.work[day] = { on: p.work.days.indexOf(day) >= 0, start: p.work.start, end: p.work.end };
+    });
     var workRows = items.filter(function (x) { return x.item === 'Work day'; });
-    if (workRows.length) f.work = workRows.filter(function (x) { return DAYS.indexOf(x.day) >= 0 && x.value !== 'none'; }).map(function (x) { return x.day; });
+    if (p.work && workRows.length) DAYS.forEach(function (day) {
+      var r = workRows.filter(function (x) { return x.day === day && x.value !== 'none'; })[0];
+      f.work[day] = r ? { on: true, start: r.start || p.work.start, end: r.end || p.work.end } : { on: false, start: p.work.start, end: p.work.end };
+    });
     items.forEach(function (x) {
       if (x.item === 'School' && f.school[x.day]) {
         f.school[x.day] = x.start && x.end ? { on: true, start: x.start, end: x.end } : { on: false, start: '', end: '' };
       } else if (x.item === 'Capacity') f.capacity = x.value.replace('_', ' ') || 'normal';
       else if (x.item === 'Busy') f.busy.push({ day: x.day || 'Mon', allDay: !x.start, start: x.start, end: x.end, label: x.label });
-      else if (x.item === 'Visitors') { if (f.visitors.indexOf(x.day) < 0) f.visitors.push(x.day); f.visitorLabel = x.label || f.visitorLabel; }
+      else if (x.item === 'Activity') f.acts.push({ day: x.day || 'Mon', start: x.start, end: x.end, label: x.label });
     });
     S.form = f;
     return f;
@@ -605,32 +619,34 @@
       });
     }
     if (p.work) {
-      var same = f.work.length === p.work.days.length && f.work.every(function (d) { return p.work.days.indexOf(d) >= 0; });
-      if (!same) {
-        if (!f.work.length) items.push({ item: 'Work day', value: 'none' });
-        DAYS.forEach(function (day) { if (f.work.indexOf(day) >= 0) items.push({ item: 'Work day', day: day }); });
-      }
+      var any = false;
+      DAYS.forEach(function (day) {
+        var s = f.work[day];
+        if (!s.on) return;
+        if (!s.start || !s.end) throw new Error('Fill in the work hours for ' + FULL_DAY[day] + ', or switch it off.');
+        any = true;
+        items.push({ item: 'Work day', day: day, start: s.start, end: s.end });
+      });
+      if (!any) items.push({ item: 'Work day', value: 'none' });
     }
+    f.acts.forEach(function (b) {
+      if (!b.start || !b.end) throw new Error('The activity on ' + FULL_DAY[b.day] + ' needs a start and an end.');
+      items.push({ item: 'Activity', day: b.day, start: b.start, end: b.end, label: b.label || 'Activity' });
+    });
     items.push({ item: 'Capacity', value: f.capacity });
     f.busy.forEach(function (b) {
       if (!b.allDay && (!b.start || !b.end)) throw new Error('A busy time on ' + FULL_DAY[b.day] + ' needs a start and an end, or switch on “All day”.');
       items.push(b.allDay ? { item: 'Busy', day: b.day, label: b.label || 'Busy' } :
         { item: 'Busy', day: b.day, start: b.start, end: b.end, label: b.label || 'Busy' });
     });
-    f.visitors.forEach(function (day) { items.push({ item: 'Visitors', day: day, label: f.visitorLabel }); });
     return items;
   }
 
-  function copySchool() {
-    var f = S.form;
-    var src = S.ciKey === 'next' ? S.data.checkIn.current : S.data.checkIn.previous;
-    var rows = (src[f.pid] || { items: [] }).items.filter(function (x) { return x.item === 'School'; });
-    if (!rows.length) return toast('No school times from last week to copy.', true);
-    rows.forEach(function (x) {
-      if (f.school[x.day]) f.school[x.day] = x.start && x.end ? { on: true, start: x.start, end: x.end } : { on: false, start: '', end: '' };
-    });
-    toast('Copied. Check them, then save.');
-    render();
+  /** "From last week" note when a roster was carried over and not saved for this week yet. */
+  function carriedNote(pid, item) {
+    var items = S.data.checkIn[S.ciKey][pid].items.filter(function (x) { return x.item === item; });
+    return items.length && items[0].carried ?
+      '<p class="sub" style="margin:0 0 8px">Same as last week. Change it, or leave it as is.</p>' : '';
   }
 
   // ------------------------------------------------------------- compare
@@ -808,9 +824,9 @@
     'ci-key': function (el) { S.ciKey = el.getAttribute('data-val'); S.form = null; S.replanOffer = false; render(); },
     'ci-for': function (el) { S.ciFor = el.getAttribute('data-val'); S.form = null; S.replanOffer = false; render(); },
     'school-on': function (el) { var s = S.form.school[el.getAttribute('data-day')]; s.on = !s.on; render(); },
-    'copy-school': function () { copySchool(); },
-    'work-day': function (el) { toggleIn(S.form.work, el.getAttribute('data-day')); render(); },
-    'visitor-day': function (el) { toggleIn(S.form.visitors, el.getAttribute('data-day')); render(); },
+    'work-on': function (el) { var s = S.form.work[el.getAttribute('data-day')]; s.on = !s.on; render(); },
+    'act-add': function () { S.form.acts.push({ day: 'Mon', start: '', end: '', label: '' }); render(); },
+    'act-del': function (el) { S.form.acts.splice(+el.getAttribute('data-i'), 1); render(); },
     capacity: function (el) { S.form.capacity = el.getAttribute('data-val'); render(); },
     'busy-add': function () { S.form.busy.push({ day: S.ciKey === 'current' ? dayOf(S.data.today) : 'Mon', allDay: false, start: '', end: '', label: '' }); render(); },
     'busy-del': function (el) { S.form.busy.splice(+el.getAttribute('data-i'), 1); render(); },
@@ -861,7 +877,6 @@
     }
   };
 
-  function toggleIn(list, x) { var i = list.indexOf(x); if (i >= 0) list.splice(i, 1); else list.push(x); }
 
   document.addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]');
