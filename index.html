@@ -92,6 +92,52 @@
   .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; }
   .fair-row .n { font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 
+  /* Today banner: my tasks today, each with a tick (kept on this phone) */
+  .today-box { background: var(--accent); color: #fff; border-radius: var(--radius); padding: 10px 14px; margin: 4px 0 12px; }
+  .today-box .hd { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; opacity: .85; }
+  .today-box .none { font-size: 15px; padding: 4px 0 2px; }
+  .tick-row { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; color: inherit;
+    padding: 7px 0; font-size: 16px; font-weight: 650; text-align: left; min-height: 40px; }
+  .tick-row + .tick-row { border-top: 1px solid rgba(255,255,255,.18); }
+  .tick { width: 24px; height: 24px; border-radius: 7px; border: 2px solid rgba(255,255,255,.85); flex: none;
+    display: inline-grid; place-items: center; font-size: 15px; line-height: 1; }
+  .tick-row.on .tick { background: #fff; color: var(--accent); }
+  .tick-row.on .lbl { text-decoration: line-through; opacity: .75; }
+
+  /* Table view: the old whiteboard */
+  .board-wrap { overflow-x: auto; margin: 10px -14px; padding: 0 14px; -webkit-overflow-scrolling: touch; }
+  table.board { border-collapse: separate; border-spacing: 0; font-size: 12.5px; background: var(--card);
+    border: 1px solid #efebe3; border-radius: 12px; min-width: 100%; }
+  .board th, .board td { padding: 5px 4px; border-top: 1px solid #f1ede6; vertical-align: top; text-align: center; }
+  .board thead th { border-top: 0; font-weight: 700; line-height: 1.15; }
+  .board thead th small { display: block; font-weight: 500; color: var(--muted); }
+  .board th.rh { position: sticky; left: 0; z-index: 1; background: var(--card); text-align: left; font-weight: 650;
+    min-width: 92px; max-width: 104px; padding-left: 8px; border-right: 1px solid #f1ede6; }
+  .board td { min-width: 44px; }
+  .board .today { background: var(--accent-soft); }
+  .board tr.sep th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted);
+    background: #faf8f3; padding: 6px 8px; position: sticky; left: 0; }
+  .board .dot { width: 24px; height: 24px; font-size: 12px; }
+  .board .dot.me { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+  .board .open { color: var(--danger); font-weight: 700; }
+  .board .bl { display: block; font-size: 11px; line-height: 1.2; margin: 2px 0 5px; max-width: 76px; overflow-wrap: anywhere; }
+  .board .bl b { font-weight: 650; display: block; }
+  .board .bl i { font-style: normal; white-space: nowrap; color: #3a3f43; }
+  .board .past { opacity: .55; }
+  /* Day view */
+  .days7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 6px 0 4px; }
+  .days7 button { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 6px 0; min-height: 44px;
+    font-weight: 650; font-size: 14px; line-height: 1.1; }
+  .days7 button small { display: block; font-weight: 500; font-size: 11.5px; color: var(--muted); }
+  .days7 button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .days7 button.on small { color: #fff; }
+  .days7 button.is-today { border: 2px solid var(--accent); }
+  .who-day { display: flex; gap: 10px; padding: 9px 14px; border-top: 1px solid #f1ede6; font-size: 15px; }
+  .who-day .dot { margin-top: 1px; }
+  .who-day .ls { flex: 1; }
+  .who-day .ls span { display: block; }
+  .who-day .ls i { font-style: normal; }
+
   /* Buttons */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 12px;
     padding: 12px 16px; font-weight: 650; min-height: 46px; background: var(--accent); color: var(--accent-ink); }
@@ -253,7 +299,8 @@
   // ---------------------------------------------------------------- state
   var S = {
     data: null, me: null, tab: 'week',
-    weekKey: null, mineOnly: false, showPast: false,
+    weekKey: null, mineOnly: store('vuvu.mine') === '1', showPast: false,
+    view: store('vuvu.view') || 'list', dayIdx: null, loadedAt: 0,
     ciKey: 'next', ciFor: null, form: null, replanOffer: false,
     cmpDraft: {}, cmpRedo: false, cmpSkip: {},
     cfKey: null,
@@ -330,6 +377,7 @@
   function reload() {
     return callServer('pageLoad').then(function (d) {
       S.data = d;
+      S.loadedAt = Date.now();
       S.me = d.me || store('vuvu.me') || null;
       if (S.me && !person(S.me)) S.me = null;
       if (!S.weekKey) S.weekKey = defaultWeekKey();
@@ -415,16 +463,21 @@
   // ----------------------------------------------------------------- week
   VIEWS.week = function () {
     var w = weekOf(S.weekKey);
-    var h = '<div class="seg">' + segBtn('week-key', 'current', 'This week', S.weekKey === 'current') +
+    var h = todayBanner();
+    h += '<div class="seg">' + segBtn('week-key', 'current', 'This week', S.weekKey === 'current') +
       segBtn('week-key', 'next', 'Next week', S.weekKey === 'next') + '</div>';
+    h += '<div class="seg" style="margin-top:-4px">' + segBtn('view', 'list', 'List', S.view === 'list') +
+      segBtn('view', 'table', 'Table', S.view === 'table') + segBtn('view', 'day', 'Day', S.view === 'day') + '</div>';
     h += '<div class="row" style="margin:0 2px 4px"><span class="sub">' + range(w.week) + '</span>' +
-      '<span class="toggle">Only mine <button class="switch' + (S.mineOnly ? ' on' : '') + '" data-act="mine" aria-label="Only mine"></button></span></div>';
+      (S.view === 'list' ? '<span class="toggle">Only mine <button class="switch' + (S.mineOnly ? ' on' : '') + '" data-act="mine" aria-label="Only mine"></button></span>' : '') + '</div>';
     if (!w.planned) {
       h += '<div class="card empty"><b>Not planned yet</b>The planner runs on Sunday at 19:15, after the check-in.' +
         (S.weekKey === 'next' ? '<p><button class="btn ghost small" data-act="rerun" data-date="' + w.week + '">Plan it now</button></p>' : '') + '</div>';
       return { html: h };
     }
     h += confirmCard(w);
+    if (S.view === 'table') return { html: h + boardTable(w) + fairness(w) };
+    if (S.view === 'day') return { html: h + dayView(w) };
     var past = w.days.filter(function (d) { return d.past; });
     if (past.length && !S.showPast) {
       h += '<button class="past-days" data-act="show-past">' + past[0].day + (past.length > 1 ? '–' + past[past.length - 1].day : '') +
@@ -444,6 +497,89 @@
     h += '<button class="btn ghost block" data-act="print" style="margin-top:6px">Print for the whiteboard</button>';
     return { html: h };
   };
+
+  // ------------------------------------------------ today, table, day
+  // Ticks are display only for now (pilot feedback item 2): kept on this
+  // phone, the ledger is unchanged.
+  function ticks() { try { return JSON.parse(store('vuvu.ticks') || '{}') || {}; } catch (e) { return {}; } }
+  function todayDay() {
+    var t = S.data.today, out = null;
+    ['current', 'next'].forEach(function (k) { (weekOf(k).days || []).forEach(function (d) { if (d.date === t) out = d; }); });
+    return out;
+  }
+  function todayBanner() {
+    if (!S.me) return '';
+    var d = todayDay();
+    var mine = d ? d.tasks.filter(function (t) { return t.person === S.me; }) : [];
+    var tk = ticks();
+    var h = '<div class="today-box"><div class="hd">Today · ' + esc(pname(S.me)) + '</div>';
+    if (!mine.length) return h + '<div class="none">Nothing for you today.</div></div>';
+    mine.forEach(function (t) {
+      var key = d.date + '|' + t.taskId, on = !!tk[key];
+      h += '<button class="tick-row' + (on ? ' on' : '') + '" data-act="tick" data-key="' + esc(key) + '" aria-pressed="' + on + '">' +
+        '<span class="tick">' + (on ? '✓' : '') + '</span><span class="lbl">' + esc(tname(t.taskId)) + '</span></button>';
+    });
+    return h + '</div>';
+  }
+  function hm(t) { return t ? t.replace(/^0/, '') : ''; }
+  function busyText(e) {
+    var name = e.kind === 'work' ? (e.place === 'home' ? 'Work (home)' : 'Work') : e.label;
+    return '<b>' + esc(name) + '</b> <i>' + (e.start ? esc(hm(e.start) + '–' + hm(e.end)) : 'all day') + '</i>';
+  }
+  function boardTable(w) {
+    var h = '<div class="board-wrap"><table class="board"><thead><tr><th class="rh"></th>';
+    w.days.forEach(function (d) {
+      h += '<th class="' + (d.today ? 'today' : '') + (d.past ? ' past' : '') + '">' + d.day + '<small>' + parts(d.date).d + '</small></th>';
+    });
+    h += '</tr></thead><tbody>';
+    S.data.tasks.forEach(function (t) {
+      h += '<tr><th class="rh">' + esc(t.name) + '</th>';
+      w.days.forEach(function (d) {
+        var s = d.tasks.filter(function (x) { return x.taskId === t.id; })[0];
+        var cls = (d.today ? 'today' : '') + (d.past ? ' past' : '');
+        var cell = !s ? '' : s.person ? dot(s.person).replace('class="dot', 'title="' + esc(pname(s.person)) + '" class="dot' + (s.person === S.me ? ' me' : '')) :
+          '<span class="open" title="Nobody yet">?</span>';
+        h += '<td class="' + cls + '">' + cell + '</td>';
+      });
+      h += '</tr>';
+    });
+    h += '<tr class="sep"><th colspan="8">Busy: school, work, activities</th></tr>';
+    S.data.people.forEach(function (p) {
+      var r = (w.roster || {})[p.id] || {};
+      h += '<tr><th class="rh">' + dot(p.id) + ' ' + esc(p.name) + '</th>';
+      w.days.forEach(function (d) {
+        h += '<td class="' + (d.today ? 'today' : '') + (d.past ? ' past' : '') + '">' +
+          (r[d.day] || []).map(function (e) { return '<span class="bl">' + busyText(e) + '</span>'; }).join('') + '</td>';
+      });
+      h += '</tr>';
+    });
+    return h + '</tbody></table></div>';
+  }
+  function dayView(w) {
+    var idx = S.dayIdx;
+    if (idx == null) {
+      idx = 0;
+      w.days.forEach(function (d, i) { if (d.today) idx = i; });
+    }
+    var d = w.days[idx];
+    var h = '<div class="days7">';
+    w.days.forEach(function (x, i) {
+      h += '<button class="' + (i === idx ? 'on' : '') + (x.today ? ' is-today' : '') + '" data-act="day-pick" data-i="' + i + '">' +
+        x.day + '<small>' + parts(x.date).d + '</small></button>';
+    });
+    h += '</div><div class="card day' + (d.today ? ' today' : '') + '" style="padding:0">' +
+      '<div class="day-head"><b>' + esc(nice(d.date)) + (d.today ? '<span class="badge">Today</span>' : '') + '</b>' +
+      '<span class="sub">' + d.tasks.filter(function (t) { return t.person; }).length + ' of ' + d.tasks.length + '</span></div>';
+    if (!d.tasks.length) h += '<div class="free">Nothing planned.</div>';
+    d.tasks.forEach(function (t) { h += taskRow(t); });
+    h += '</div><div class="card" style="padding:0"><div class="day-head"><b>Who’s busy</b></div>';
+    S.data.people.forEach(function (p) {
+      var list = ((w.roster || {})[p.id] || {})[d.day] || [];
+      h += '<div class="who-day">' + dot(p.id) + '<span class="ls"><b>' + esc(p.name) + '</b>' +
+        (list.length ? list.map(function (e) { return '<span>' + busyText(e) + '</span>'; }).join('') : '<span class="sub">Free</span>') + '</span></div>';
+    });
+    return h + '</div>';
+  }
 
   // Draft week: everyone confirms their own week; all four = planned in.
   function confirmCard(w) {
@@ -848,8 +984,18 @@
       S.ciFor = null; S.form = null; S.cmpDraft = {}; S.cmpSkip = {}; S.cmpRedo = false;
       document.getElementById('overlay').innerHTML = ''; render();
     },
-    'week-key': function (el) { S.weekKey = el.getAttribute('data-val'); render(); },
-    mine: function () { S.mineOnly = !S.mineOnly; render(); },
+    'week-key': function (el) { S.weekKey = el.getAttribute('data-val'); S.dayIdx = null; render(); },
+    mine: function () { S.mineOnly = !S.mineOnly; store('vuvu.mine', S.mineOnly ? '1' : '0'); render(); },
+    view: function (el) { S.view = el.getAttribute('data-val'); store('vuvu.view', S.view); render(); },
+    'day-pick': function (el) { S.dayIdx = +el.getAttribute('data-i'); render(); },
+    tick: function (el) {
+      var tk = ticks(), key = el.getAttribute('data-key');
+      if (tk[key]) delete tk[key]; else tk[key] = 1;
+      // Keep only the last two weeks of ticks.
+      var cut = addDays(S.data.today, -14);
+      Object.keys(tk).forEach(function (k) { if (k.split('|')[0] < cut) delete tk[k]; });
+      store('vuvu.ticks', JSON.stringify(tk)); render();
+    },
     'show-past': function () { S.showPast = true; render(); },
     print: function () { printSheet(); },
     'ci-key': function (el) { S.ciKey = el.getAttribute('data-val'); S.form = null; S.replanOffer = false; render(); },
@@ -937,6 +1083,14 @@
   }
   document.addEventListener('input', bind);
   document.addEventListener('change', bind);
+
+  // Fresh data when the phone brings the page back after a minute or more
+  // (review proposal 5). Not while a check-in or comparisons are half done.
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible' || !S.data || Date.now() - S.loadedAt < 60000) return;
+    if (S.form || Object.keys(S.cmpDraft).length || document.querySelector('.loading')) return;
+    reload();
+  });
 
   reload();
 })();
