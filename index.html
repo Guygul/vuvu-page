@@ -123,6 +123,9 @@
   .school-row:first-of-type { border-top: 0; }
   .school-row .d { font-weight: 650; }
   .school-row .off { grid-column: 3 / span 2; color: var(--muted); font-size: 15px; }
+  .school-row input[type=time] { min-height: 37px; padding: 5px 8px; }
+  .school-row.place { grid-template-columns: 38px 44px minmax(0, 1fr) minmax(0, 1fr); }
+  .school-row.place select { grid-column: 3 / span 2; min-height: 37px; padding: 5px 8px; }
   input[type=time], input[type=text], select { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 10px;
     padding: 9px 10px; background: #fff; min-height: 44px; font-size: 16px; }
   input[type=time] { font-variant-numeric: tabular-nums; }
@@ -536,10 +539,14 @@
       h += '<div class="card"><div class="field-label">Work days and hours</div>' + carriedNote(pid, 'Work day');
       DAYS.forEach(function (day) {
         var s = f.work[day];
-        h += '<div class="school-row"><span class="d">' + day + '</span><button class="switch' + (s.on ? ' on' : '') +
+        h += '<div class="school-row' + (p.work.fromHome ? ' place' : '') + '"><span class="d">' + day + '</span><button class="switch' + (s.on ? ' on' : '') +
           '" data-act="work-on" data-day="' + day + '" aria-label="Work on ' + day + '"></button>' +
           (s.on ? '<input type="time" data-bind="work.' + day + '.start" value="' + esc(s.start) + '" aria-label="Start">' +
-            '<input type="time" data-bind="work.' + day + '.end" value="' + esc(s.end) + '" aria-label="End">'
+            '<input type="time" data-bind="work.' + day + '.end" value="' + esc(s.end) + '" aria-label="End">' +
+            (p.work.fromHome ? '<span></span><span></span><select data-bind="work.' + day + '.place" aria-label="Where">' +
+              [['office', 'At the office'], ['home', 'From home'], ['both', 'Both']].map(function (o) {
+                return '<option value="' + o[0] + '"' + (s.place === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+              }).join('') + '</select>' : '')
             : '<span class="off">Not working</span>') + '</div>';
       });
       h += '</div>';
@@ -590,12 +597,13 @@
     var f = { key: fkey, week: week, pid: pid, school: {}, work: {}, capacity: 'normal', busy: [], acts: [] };
     DAYS.forEach(function (day, i) {
       f.school[day] = { on: i < 5, start: '', end: '' };
-      if (p.work) f.work[day] = { on: p.work.days.indexOf(day) >= 0, start: p.work.start, end: p.work.end };
+      if (p.work) f.work[day] = { on: p.work.days.indexOf(day) >= 0, start: p.work.start, end: p.work.end, place: 'office' };
     });
     var workRows = items.filter(function (x) { return x.item === 'Work day'; });
     if (p.work && workRows.length) DAYS.forEach(function (day) {
       var r = workRows.filter(function (x) { return x.day === day && x.value !== 'none'; })[0];
-      f.work[day] = r ? { on: true, start: r.start || p.work.start, end: r.end || p.work.end } : { on: false, start: p.work.start, end: p.work.end };
+      f.work[day] = r ? { on: true, start: r.start || p.work.start, end: r.end || p.work.end, place: (r.value || 'office').toLowerCase() } :
+        { on: false, start: p.work.start, end: p.work.end, place: 'office' };
     });
     items.forEach(function (x) {
       if (x.item === 'School' && f.school[x.day]) {
@@ -625,7 +633,7 @@
         if (!s.on) return;
         if (!s.start || !s.end) throw new Error('Fill in the work hours for ' + FULL_DAY[day] + ', or switch it off.');
         any = true;
-        items.push({ item: 'Work day', day: day, start: s.start, end: s.end });
+        items.push({ item: 'Work day', day: day, start: s.start, end: s.end, value: p.work.fromHome && s.place !== 'office' ? s.place : '' });
       });
       if (!any) items.push({ item: 'Work day', value: 'none' });
     }
