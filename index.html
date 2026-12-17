@@ -123,12 +123,15 @@
   .school-row:first-of-type { border-top: 0; }
   .school-row .d { font-weight: 650; }
   .school-row .off { grid-column: 3 / span 2; color: var(--muted); font-size: 15px; }
-  .school-row input[type=time] { min-height: 37px; padding: 5px 8px; }
   .school-row.place { grid-template-columns: 38px 44px minmax(0, 1fr) minmax(0, 1fr); }
   .school-row.place select { grid-column: 3 / span 2; min-height: 37px; padding: 5px 8px; }
   input[type=time], input[type=text], select { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 10px;
     padding: 9px 10px; background: #fff; min-height: 44px; font-size: 16px; }
   input[type=time] { font-variant-numeric: tabular-nums; }
+  /* Hour boxes about 15 % smaller than other fields (pilot feedback): own
+     appearance so iPhones apply the size, 85 % of the column, lower. */
+  .school-row input[type=time], .busy-item input[type=time] { -webkit-appearance: none; appearance: none; width: 85%;
+    min-height: 37px; height: 37px; padding: 5px 8px; line-height: 25px; }
   .busy-item { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 8px 0; display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
   .busy-item .full { grid-column: 1 / -1; }
