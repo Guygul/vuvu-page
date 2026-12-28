@@ -632,7 +632,7 @@
   function fairness(w) {
     if (!w.ledger.length) return '';
     var max = Math.max.apply(null, w.ledger.map(function (l) { return Math.max(l.effort, l.target); })) || 1;
-    var h = '<div class="card"><h3>Effort points this week</h3><p class="sub" style="margin-top:-4px">Bar: planned. Line: fair share for the week' +
+    var h = '<div class="card"><h3>Effort points this week</h3><p class="sub" style="margin-top:-4px">Bar: the week as it is now, swaps and changes counted. Line: fair share for the week' +
       ' (lower when busy, higher when catching up).</p>';
     w.ledger.forEach(function (l) {
       h += '<div class="fair-row"><span>' + esc(pname(l.person)) + '</span><div class="bar"><i class="c-' + pc(l.person) +
