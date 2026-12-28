@@ -226,6 +226,8 @@
     border-radius: 12px; padding: 10px 12px; margin: 8px 0; font-size: 15px; }
   .opt.chosen { border: 2px solid var(--dana); background: var(--dana-soft); padding: 9px 11px; }
   .opt.talk { background: #faf8f3; color: #3a3f43; }
+  .pick { display: flex; align-items: center; gap: 10px; }
+  .pick select { flex: 1; min-width: 0; }
   .kind { font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--danger); }
   .kind.setup { color: var(--warn); }
 
@@ -891,8 +893,8 @@
       return { html: h + '<div class="card empty"><b>No conflicts</b>Nothing to sort out for ' + range(week) + '.</div>' };
     }
     h += '<div class="banner info">' + (key === 'next'
-      ? 'Talk these over on Sunday evening. Pick an option where there is one, then re-run the planner.'
-      : 'Pick an option where there is one, then re-plan the rest of the week.') + '</div>';
+      ? 'Talk these over on Sunday evening. Choose an option, or pick anyone to do it.'
+      : 'Choose an option, or pick anyone to do it, then re-plan the rest of the week.') + '</div>';
     list.forEach(function (c) {
       h += '<div class="card"><div class="kind' + (c.kind === 'setup' ? ' setup' : '') + '">' + esc(c.label) + '</div>' +
         '<h3 style="margin:4px 0 2px">' + esc(c.day && c.task ? nice(addDays(week, DAYS.indexOf(c.day))) + ' · ' + c.task : c.what) + '</h3>';
@@ -914,6 +916,15 @@
           h += '<div class="opt talk"><span>' + esc(o.text) + '</span></div>';
         }
       });
+      if (c.pick) {
+        var pk = 'pick-' + key + '-' + c.index;
+        h += '<label class="f" for="' + pk + '">Who does it? Anyone can, even if busy or not their usual task.</label>' +
+          '<div class="pick"><select id="' + pk + '"><option value="">Pick a person</option>' + d.people.map(function (p) {
+            return '<option value="' + p.id + '"' + (c.pick.person === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>';
+          }).join('') + '</select><button class="btn small" data-act="pick" data-for="' + pk + '" data-week="' + week +
+          '" data-i="' + c.index + '" data-what="' + esc(c.what) + '">Choose</button></div>' +
+          (c.pick.person ? '<p><b style="color:var(--dana)">✓ Chosen: ' + esc(pname(c.pick.person)) + '</b></p>' : '');
+      }
       h += '</div>';
     });
     var date = key === 'next' ? week : d.today;
@@ -1037,6 +1048,14 @@
       write(callServer('pageChooseOption', { week: el.getAttribute('data-week'), index: +el.getAttribute('data-i'),
         what: el.getAttribute('data-what'), option: +el.getAttribute('data-o') }), function (r) {
         return r.replanned ? 'Chosen. The draft is re-planned.' : 'Chosen. Re-run the planner when you are ready.';
+      }).catch(function () {});
+    },
+    pick: function (el) {
+      var pid = document.getElementById(el.getAttribute('data-for')).value;
+      if (!pid) return toast('Pick a person first.', true);
+      write(callServer('pageChooseOption', { week: el.getAttribute('data-week'), index: +el.getAttribute('data-i'),
+        what: el.getAttribute('data-what'), person: pid }), function (r) {
+        return pname(pid) + ' does it. ' + (r.replanned ? 'The draft is re-planned.' : 'Re-plan when you are ready.');
       }).catch(function () {});
     },
     confirm: function (el) {
